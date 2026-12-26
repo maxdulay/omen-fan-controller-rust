@@ -154,7 +154,7 @@ fn main() {
     }
     drop(config);
 
-    let mut ecio = File::options()
+    let ecio = File::options()
         .read(true)
         .write(true)
         .open(ECIO_FILE)
