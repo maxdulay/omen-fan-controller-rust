@@ -50,6 +50,17 @@ impl Controller {
             .expect("Unable to write to file");
         self.ecio.flush().expect("Unable to sync");
     }
+
+    fn maintain_bios(&mut self) {
+        let mut bios_control = [0];
+        self.ecio
+            .read_exact_at(&mut bios_control, BIOS_OFFSET)
+            .expect("Unable to read temp");
+        if bios_control == [0] {
+            self.ecio.write_all_at(&[6], BIOS_OFFSET).expect("Unable to write to file");
+        }
+        self.ecio.flush().expect("Unable to sync");
+    }
 }
 
 fn bios_control(enabled: bool) {
@@ -171,6 +182,7 @@ fn main() {
         bios_control(true);
     }));
     loop {
+        controller.maintain_bios();
         lastindex = index;
         temp4 = temp3;
         temp3 = temp2;
