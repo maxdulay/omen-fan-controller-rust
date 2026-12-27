@@ -7,7 +7,7 @@ use signal_hook::iterator::Signals;
 use std::ffi::CString;
 use std::fs::{read_to_string, File};
 use std::io::prelude::*;
-use std::io::{Seek, SeekFrom};
+use std::os::unix::fs::FileExt;
 use std::panic;
 use std::thread;
 use std::thread::sleep;
@@ -30,36 +30,23 @@ struct Controller {
 
 impl Controller {
     fn get_temp(&mut self) -> u8 {
-        _ = self
-            .ecio
-            .seek(SeekFrom::Start(CPU_TEMP_OFFSET))
-            .expect("Failed to seek GPU_TEMP_OFFSET");
         let mut cputtemp = [0];
         self.ecio
-            .read_exact(&mut cputtemp)
+            .read_exact_at(&mut cputtemp, CPU_TEMP_OFFSET)
             .expect("Unable to read temp");
-        self.ecio
-            .seek(SeekFrom::Start(GPU_TEMP_OFFSET))
-            .expect("Failed to seek GPU_TEMP_OFFSET");
         let mut gputemp = [0];
         self.ecio
-            .read_exact(&mut gputemp)
+            .read_exact_at(&mut gputemp, GPU_TEMP_OFFSET)
             .expect("Unable to read temp");
         cputtemp[0].max(gputemp[0])
     }
 
     fn update_fan(&mut self, speed1: u8, speed2: u8) {
         self.ecio
-            .seek(SeekFrom::Start(FAN1_OFFSET))
-            .expect("Could not seek fan1 offset");
-        self.ecio
-            .write_all(&[speed1])
+            .write_all_at(&[speed1], FAN1_OFFSET)
             .expect("Unable to write to file");
         self.ecio
-            .seek(SeekFrom::Start(FAN2_OFFSET))
-            .expect("Could not seek fan2 offset");
-        self.ecio
-            .write_all(&[speed2])
+            .write_all_at(&[speed2], FAN2_OFFSET)
             .expect("Unable to write to file");
         self.ecio.flush().expect("Unable to sync");
     }
@@ -71,16 +58,12 @@ fn bios_control(enabled: bool) {
         .write(true)
         .open(ECIO_FILE)
         .expect("Failed to open file");
-    ecio.seek(SeekFrom::Start(BIOS_OFFSET))
-        .expect("Unable to seek");
     if enabled == true {
-        ecio.write_all(&[0]).expect("Unable to write to file");
+        ecio.write_all_at(&[0], BIOS_OFFSET).expect("Unable to write to file");
         println!("BIOS control is enabled");
     } else {
-        ecio.write_all(&[6]).expect("Unable to write to file");
-        ecio.seek(SeekFrom::Start(TIMER_OFFSET))
-            .expect("Unable to seek");
-        ecio.write_all(&[0]).expect("Unable to write to file");
+        ecio.write_all_at(&[6], BIOS_OFFSET).expect("Unable to write to file");
+        ecio.write_all_at(&[0], TIMER_OFFSET).expect("Unable to write to file");
         println!("WARNING: BIOS control is disabled");
     }
     ecio.flush().expect("Unable to sync");
